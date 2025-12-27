@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AudioViz Studio: Ultimate Customization</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- Fuente para estilo Matrix y Script -->
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #020202;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        canvas {
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+        #ui-layer {
+            position: absolute;
+            z-index: 10;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        .interactive-element {
+            pointer-events: auto;
+        }
+        
+        /* Panel deslizante */
+        .control-panel {
+            background: rgba(10, 10, 15, 0.85);
+            backdrop-filter: blur(16px);
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+            transform: translateX(0);
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .control-panel.collapsed {
+            transform: translateX(-105%);
+        }
+
+        .glow-btn {
+            transition: all 0.3s ease;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.3);
+        }
+        .glow-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.6);
+        }
+        
+        .mode-btn, .vibe-btn, .palette-btn {
+            transition: all 0.2s;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .mode-btn:hover, .vibe-btn:hover, .palette-btn:hover {
+            background: rgba(255,255,255,0.1);
+        }
+        .mode-btn.active, .vibe-btn.active, .palette-btn.active {
+            box-shadow: 0 0 10px currentColor;
+            border-color: currentColor;
+            background-color: rgba(255,255,255,0.15);
+        }
+
+        /* Inputs personalizados */
+        input[type="range"] {
+            -webkit-appearance: none;
+            background: rgba(255,255,255,0.1);
+            border-radius: 5px;
+            height: 4px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #22d3ee;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.5);
+        }
+        input[type="color"] {
+            -webkit-appearance: none;
+            border: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            overflow: hidden;
+            padding: 0;
+            background: none;
+            cursor: pointer;
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper {
+            padding: 0; 
+        }
+        input[type="color"]::-webkit-color-swatch {
+            border: 1px solid rgba(255,255,255,0.5);
+            border-radius: 50%;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 2px; }
+
+        .accordion-content {
+            transition: max-height 0.3s ease-out;
+            max-height: 0;
+            overflow: hidden;
+        }
+        .accordion-content.open {
+            max-height: 800px; /* Suficiente para contenido largo */
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui-layer">
+        
+        <!-- Botón Toggle Controles (Siempre visible) -->
+        <div class="absolute top-4 left-4 interactive-element z-50">
+            <button id="toggle-controls" class="text-white bg-black/50 backdrop-blur-md p-3 rounded-full hover:bg-white/20 transition border border-white/10 shadow-lg">
+                <i class="fas fa-bars" id="menu-icon"></i>
+            </button>
+        </div>
+
+        <!-- Panel de Control Principal (Izquierda) -->
+        <div id="controls" class="control-panel absolute top-0 left-0 h-full w-80 interactive-element flex flex-col pt-16 pb-4 px-5 shadow-2xl z-40 overflow-y-auto">
+            
+            <h2 class="text-xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-purple-400 mb-6 tracking-wider text-center">STUDIO VIZ</h2>
+
+            <!-- 1. VISUALIZACIÓN -->
+            <div class="mb-4">
+                <button class="accordion-toggle w-full flex justify-between items-center mb-2 text-xs font-bold uppercase tracking-widest text-gray-400 hover:text-white transition">
+                    <span><i class="fas fa-eye mr-2 text-cyan-500"></i>Modo Visual</span>
+                    <i class="fas fa-chevron-down transform transition-transform"></i>
+                </button>
+                <div class="accordion-content open">
+                    <div class="grid grid-cols-2 gap-2 pb-2">
+                        <button data-mode="mandala" class="mode-btn active bg-white/5 text-indigo-200 rounded p-2 text-[10px] text-left"><i class="fas fa-dharmachakra mr-1"></i> Mandala</button>
+                        <button data-mode="galaxy" class="mode-btn bg-white/5 text-blue-200 rounded p-2 text-[10px] text-left"><i class="fas fa-atom mr-1"></i> Galaxia</button>
+                        <button data-mode="spectrum" class="mode-btn bg-white/5 text-green-200 rounded p-2 text-[10px] text-left"><i class="fas fa-chart-bar mr-1"></i> Cityscape</button>
+                        <button data-mode="hexagrid" class="mode-btn bg-white/5 text-yellow-200 rounded p-2 text-[10px] text-left"><i class="fas fa-cubes mr-1"></i> Hexagrid</button>
+                        <button data-mode="rain" class="mode-btn bg-white/5 text-green-400 rounded p-2 text-[10px] text-left"><i class="fas fa-code mr-1"></i> Matrix Rain</button>
+                        <button data-mode="bars_classic" class="mode-btn bg-white/5 text-orange-200 rounded p-2 text-[10px] text-left"><i class="fas fa-signal mr-1"></i> LED Bars</button>
+                        <button data-mode="wave_classic" class="mode-btn bg-white/5 text-cyan-200 rounded p-2 text-[10px] text-left"><i class="fas fa-wave-square mr-1"></i> Retro Wave</button>
+                        <button data-mode="tunnel" class="mode-btn bg-white/5 text-red-200 rounded p-2 text-[10px] text-left"><i class="fas fa-bullseye mr-1"></i> Tunnel</button>
+                        <button data-mode="grid" class="mode-btn bg-white/5 text-purple-200 rounded p-2 text-[10px] text-left"><i class="fas fa-border-all mr-1"></i> 3D Grid</button>
+                        <button data-mode="scope" class="mode-btn bg-white/5 text-pink-200 rounded p-2 text-[10px] text-left"><i class="fas fa-infinity mr-1"></i> Scope</button>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-white/5 mb-4">
+
+            <!-- 2. PERSONALIZACIÓN FINA (NUEVO) -->
+            <div class="mb-4">
+                <button class="accordion-toggle w-full flex justify-between items-center mb-2 text-xs font-bold uppercase tracking-widest text-gray-400 hover:text-white transition">
+                    <span><i class="fas fa-sliders-h mr-2 text-purple-500"></i>Ajustes Finos</span>
+                    <i class="fas fa-chevron-down transform transition-transform"></i>
+                </button>
+                <div class="accordion-content">
+                    <div class="space-y-3 pb-2">
+                        <!-- Sensibilidad -->
+                        <div>
+                            <div class="flex justify-between text-[10px] text-gray-400">
+                                <span>Reacción Audio</span>
+                                <span id="sens-val">1.5</span>
+                            </div>
+                            <input type="range" id="sensitivity" min="0.5" max="5.0" step="0.1" value="1.5" class="w-full">
+                        </div>
+                        
+                        <!-- Fluidez (Smoothing) -->
+                        <div>
+                            <div class="flex justify-between text-[10px] text-gray-400">
+                                <span>Fluidez (Inercia)</span>
+                                <span id="smooth-val">0.85</span>
+                            </div>
+                            <input type="range" id="smoothing" min="0.1" max="0.98" step="0.01" value="0.85" class="w-full">
+                        </div>
+
+                        <!-- Zoom / Escala -->
+                        <div>
+                            <div class="flex justify-between text-[10px] text-gray-400">
+                                <span>Zoom Visual</span>
+                                <span id="scale-val">1.0</span>
+                            </div>
+                            <input type="range" id="global-scale" min="0.5" max="2.0" step="0.1" value="1.0" class="w-full">
+                        </div>
+
+                        <!-- Estela / Background Alpha -->
+                        <div>
+                            <div class="flex justify-between text-[10px] text-gray-400">
+                                <span>Estela (Motion Blur)</span>
+                                <span id="trail-val">Medio</span>
+                            </div>
+                            <input type="range" id="trail-level" min="0.02" max="0.6" step="0.02" value="0.2" class="w-full">
+                        </div>
+
+                        <!-- Color de Fondo -->
+                        <div class="flex items-center justify-between bg-white/5 p-2 rounded">
+                            <span class="text-[10px] text-gray-400">Color Fondo</span>
+                            <div class="flex items-center gap-2">
+                                <label class="text-[9px] text-gray-500"><input type="checkbox" id="bg-dynamic" checked class="mr-1">Dinámico</label>
+                                <input type="color" id="bg-color-picker" value="#000000">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-white/5 mb-4">
+
+            <!-- 3. COLOR PALETTES -->
+            <div class="mb-4">
+                <button class="accordion-toggle w-full flex justify-between items-center mb-2 text-xs font-bold uppercase tracking-widest text-gray-400 hover:text-white transition">
+                    <span><i class="fas fa-palette mr-2 text-pink-500"></i>Paletas</span>
+                    <i class="fas fa-chevron-down transform transition-transform"></i>
+                </button>
+                <div class="accordion-content">
+                    <div class="grid grid-cols-4 gap-2 pb-2">
+                        <button class="palette-btn active h-6 rounded bg-gradient-to-br from-red-500 via-yellow-500 to-blue-500" data-palette="rainbow" title="Rainbow"></button>
+                        <button class="palette-btn h-6 rounded bg-gradient-to-br from-cyan-400 to-purple-600" data-palette="cyberpunk" title="Cyberpunk"></button>
+                        <button class="palette-btn h-6 rounded bg-gradient-to-br from-orange-500 to-red-900" data-palette="fire" title="Inferno"></button>
+                        <button class="palette-btn h-6 rounded bg-gradient-to-br from-blue-300 to-cyan-900" data-palette="ice" title="Glacial"></button>
+                        <button class="palette-btn h-6 rounded bg-gradient-to-br from-green-400 to-emerald-900" data-palette="matrix" title="Matrix"></button>
+                        <button class="palette-btn h-6 rounded bg-gradient-to-br from-purple-400 to-indigo-900" data-palette="deep" title="Deep Space"></button>
+                        <button class="palette-btn h-6 rounded bg-gradient-to-br from-pink-300 to-rose-400" data-palette="cotton" title="Cotton Candy"></button>
+                        <button class="palette-btn h-6 rounded bg-gradient-to-br from-yellow-300 to-amber-600" data-palette="gold" title="Midas"></button>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-white/5 mb-4">
+
+            <!-- 4. TEXTO Y MEDIOS (CON ANIMACIONES) -->
+            <div class="mb-4">
+                <button class="accordion-toggle w-full flex justify-between items-center mb-2 text-xs font-bold uppercase tracking-widest text-gray-400 hover:text-white transition">
+                    <span><i class="fas fa-photo-video mr-2 text-yellow-500"></i>Contenido</span>
+                    <i class="fas fa-chevron-down transform transition-transform"></i>
+                </button>
+                <div class="accordion-content">
+                    <div class="space-y-3 pb-2">
+                        <!-- Texto -->
+                        <div class="bg-white/5 p-2 rounded-lg">
+                            <label class="text-[9px] text-gray-500 block mb-1">TEXTO</label>
+                            <input type="text" id="custom-text-input" placeholder="Escribe tu DJ Name..." class="w-full bg-black/50 border border-white/10 rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-cyan-500 mb-2">
+                            <div class="flex gap-2 mb-2">
+                                <select id="font-select" class="bg-black/50 border border-white/10 rounded px-1 py-1 text-[10px] text-white w-2/3">
+                                    <option value="Arial">Arial</option>
+                                    <option value="Share Tech Mono">Digital</option>
+                                    <option value="Impact">Impact</option>
+                                    <option value="Dancing Script">Script</option>
+                                </select>
+                                <input type="number" id="font-size" value="60" class="bg-black/50 border border-white/10 rounded px-1 py-1 text-[10px] text-white w-1/3 text-center">
+                            </div>
+                        </div>
+
+                        <!-- Imagen -->
+                        <div class="bg-white/5 p-2 rounded-lg">
+                            <label class="text-[9px] text-gray-500 block mb-1">IMAGEN (PNG)</label>
+                            <input type="file" id="image-upload" accept="image/png, image/jpeg" class="block w-full text-[10px] text-gray-400 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-[10px] file:bg-gray-700 file:text-white hover:file:bg-gray-600 mb-2"/>
+                            <div class="flex items-center justify-between">
+                                <span class="text-[9px] text-gray-400">Escala</span>
+                                <input type="range" id="image-scale" min="0.1" max="3.0" step="0.1" value="1.0" class="w-2/3">
+                            </div>
+                        </div>
+
+                        <!-- Animaciones -->
+                        <div class="bg-white/5 p-2 rounded-lg border border-yellow-500/20">
+                            <label class="text-[9px] text-yellow-500 block mb-1 font-bold">ANIMACIÓN DEL CONTENIDO</label>
+                            <select id="anim-effect" class="w-full bg-black/50 border border-white/10 rounded px-2 py-1 text-xs text-white">
+                                <option value="pulse">Latido (Pulse)</option>
+                                <option value="bounce">Rebote (Bounce)</option>
+                                <option value="spin">Giro (Spin)</option>
+                                <option value="glitch">Glitch / Temblor</option>
+                                <option value="wave">Ondulación (Seno)</option>
+                                <option value="none">Estático</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-auto pt-4 text-[9px] text-center text-gray-600 font-mono">
+                AudioViz Studio v7.0
+            </div>
+        </div>
+
+        <!-- Start Overlay -->
+        <div id="start-overlay" class="absolute inset-0 flex flex-col items-center justify-center bg-black/95 z-50 interactive-element backdrop-blur-xl">
+            <button id="start-btn" class="glow-btn bg-white text-black font-black py-4 px-10 rounded-full text-2xl tracking-tighter hover:bg-cyan-50 transition">
+                INICIAR STUDIO
+            </button>
+            <p class="mt-4 text-gray-500 text-xs uppercase tracking-widest">Activar Micrófono</p>
+        </div>
+
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <script>
+        // --- REFERENCIAS DOM ---
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const startOverlay = document.getElementById('start-overlay');
+        const startBtn = document.getElementById('start-btn');
+        const controlsPanel = document.getElementById('controls');
+        const toggleControlsBtn = document.getElementById('toggle-controls');
+        const menuIcon = document.getElementById('menu-icon');
+
+        // Inputs
+        const sensitivityInput = document.getElementById('sensitivity');
+        const smoothingInput = document.getElementById('smoothing');
+        const trailInput = document.getElementById('trail-level');
+        const globalScaleInput = document.getElementById('global-scale');
+        const bgDynamicCheckbox = document.getElementById('bg-dynamic');
+        const bgColorPicker = document.getElementById('bg-color-picker');
+        
+        // Text/Image
+        const customTextInput = document.getElementById('custom-text-input');
+        const fontSelect = document.getElementById('font-select');
+        const fontSizeInput = document.getElementById('font-size');
+        const imageUpload = document.getElementById('image-upload');
+        const imageScaleInput = document.getElementById('image-scale');
+        const animEffectSelect = document.getElementById('anim-effect');
+
+        // Audio
+        let audioContext, analyser, microphone;
+        let dataArray, timeDataArray;
+        let isRunning = false;
+
+        // --- CONFIGURACIÓN GLOBAL ---
+        let config = {
+            sensitivity: 1.5,
+            smoothing: 0.85,
+            mode: 'mandala',
+            palette: 'rainbow',
+            baseTime: 0,
+            bgHue: 240,
+            bgLight: 5,
+            trail: 0.2,       // Alpha del fondo (suavidad de estela)
+            globalScale: 1.0, // Zoom
+            bgDynamic: true,
+            bgColor: '#000000',
+            animEffect: 'pulse'
+        };
+
+        // Estado Contenido
+        let customContent = {
+            text: "",
+            font: "Arial",
+            fontSize: 60,
+            image: null,
+            imageScale: 1.0
+        };
+
+        // --- PALETAS DE COLOR ---
+        const PALETTES = {
+            rainbow:   (t) => `hsla(${t % 360}, 100%, 50%, 0.8)`,
+            cyberpunk: (t) => `hsla(${(t % 60) + 280}, 100%, 60%, 0.9)`, // Purple-Cyan
+            fire:      (t) => `hsla(${(t % 50)}, 100%, 50%, 0.9)`,        // Red-Yellow
+            ice:       (t) => `hsla(${(t % 40) + 180}, 90%, 70%, 0.9)`,   // Cyan-Blue
+            matrix:    (t) => `hsla(${(t % 30) + 100}, 100%, 50%, 0.9)`,  // Greens
+            deep:      (t) => `hsla(${(t % 60) + 240}, 80%, 40%, 0.9)`,   // Dark Blue
+            cotton:    (t) => `hsla(${(t % 60) + 300}, 90%, 80%, 0.9)`,   // Pinks
+            gold:      (t) => `hsla(${(t % 40) + 30}, 100%, 50%, 0.9)`,   // Golds
+        };
+
+        function getColor(offset = 0, alpha = 1) {
+            let t = (config.baseTime * 50) + offset;
+            let colorStr = PALETTES[config.palette](t);
+            // Replace default alpha
+            return colorStr.replace(/[\d.]+\)$/, `${alpha})`);
+        }
+
+        // --- VARIABLES AUDIO/FÍSICA ---
+        let volumeHistory = []; 
+        const HISTORY_SIZE = 60;
+        let avgVolume = 10;
+        let smoothedBass = 0;
+        let smoothedTreble = 0;
+        let rotationAngle = 0;
+        let globalTime = 0;
+
+        // --- OBJETOS VISUALES ---
+        let particles = [];
+        let tunnelRings = [];
+        let hexGrid = [];
+        let matrixDrops = [];
+
+        // --- INICIALIZACIÓN ---
+        class Particle {
+            constructor() { this.reset(); }
+            reset() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 4 + 1;
+                this.vx = (Math.random() - 0.5) * 1;
+                this.vy = (Math.random() - 0.5) * 1;
+                this.life = Math.random() * 100 + 100;
+                this.colorOffset = Math.random() * 100;
+            }
+            update() {
+                let speed = 1 + smoothedTreble;
+                this.x += this.vx * speed;
+                this.y += this.vy * speed;
+                this.life -= speed;
+                if(this.x < 0 || this.x > canvas.width || this.y < 0 || this.y > canvas.height || this.life <= 0) this.reset();
+            }
+            draw(ctx) {
+                if(config.mode === 'rain') return; // Sin partículas en Matrix
+                let alpha = (this.life / 200);
+                ctx.fillStyle = getColor(this.colorOffset, alpha);
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size * config.globalScale, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        class MatrixDrop {
+            constructor() {
+                this.x = Math.floor(Math.random() * (canvas.width / 20)) * 20;
+                this.y = Math.random() * -canvas.height;
+                this.speed = Math.random() * 5 + 2;
+                this.chars = "0123456789ABCDEF";
+                this.value = "";
+            }
+            update() {
+                this.y += this.speed * (1 + smoothedBass * 0.5);
+                if (this.y > canvas.height) {
+                    this.y = Math.random() * -100;
+                    this.speed = Math.random() * 5 + 2;
+                }
+                if (Math.random() > 0.95) {
+                    this.value = this.chars[Math.floor(Math.random() * this.chars.length)];
+                }
+            }
+            draw(ctx) {
+                ctx.fillStyle = getColor(this.y / 2, 0.8);
+                ctx.font = "15px 'Share Tech Mono'";
+                ctx.fillText(this.value, this.x, this.y);
+            }
+        }
+
+        // Init Arrays
+        for(let i=0; i<80; i++) particles.push(new Particle());
+        for(let i=0; i<100; i++) matrixDrops.push(new MatrixDrop());
+
+        // Hex Grid Init
+        function initHexGrid() {
+            hexGrid = [];
+            let hexRadius = 30;
+            let hexHeight = hexRadius * Math.sqrt(3);
+            let cols = Math.ceil(canvas.width / (hexRadius * 3)) + 2;
+            let rows = Math.ceil(canvas.height / (hexHeight / 2)) + 2;
+            
+            for (let i = 0; i < cols; i++) {
+                for (let j = 0; j < rows; j++) {
+                    let xOffset = (j % 2 === 0) ? 0 : (hexRadius * 1.5);
+                    hexGrid.push({
+                        x: i * (hexRadius * 3) + xOffset,
+                        y: j * (hexHeight / 2),
+                        size: hexRadius
+                    });
+                }
+            }
+        }
+
+        async function initAudio() {
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 2048; 
+                analyser.smoothingTimeConstant = config.smoothing;
+                
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                microphone = audioContext.createMediaStreamSource(stream);
+                microphone.connect(analyser);
+
+                dataArray = new Uint8Array(analyser.frequencyBinCount);
+                timeDataArray = new Uint8Array(analyser.frequencyBinCount);
+
+                startOverlay.style.display = 'none';
+                controlsPanel.classList.remove('hidden');
+                
+                isRunning = true;
+                window.dispatchEvent(new Event('resize'));
+                animate();
+            } catch (err) {
+                alert("Error de Micrófono: " + err);
+            }
+        }
+
+        function analyzeAudio() {
+            analyser.smoothingTimeConstant = config.smoothing;
+            analyser.getByteFrequencyData(dataArray);
+            analyser.getByteTimeDomainData(timeDataArray);
+
+            let bassSum = 0, trebleSum = 0;
+            // Bass 0-10, Treble 100-300
+            for(let i=0; i<10; i++) bassSum += dataArray[i];
+            for(let i=100; i<200; i++) trebleSum += dataArray[i];
+
+            let currentRaw = (bassSum + trebleSum) / 200;
+            volumeHistory.push(currentRaw);
+            if(volumeHistory.length > HISTORY_SIZE) volumeHistory.shift();
+            
+            let localAvg = volumeHistory.reduce((a,b)=>a+b,0) / volumeHistory.length || 10;
+            avgVolume = Math.max(localAvg, 5);
+
+            let normFactor = (50 / avgVolume) * config.sensitivity;
+            let rawBass = (bassSum/10) * normFactor;
+            let rawTreble = (trebleSum/100) * normFactor;
+
+            // Soft limits
+            smoothedBass = lerp(smoothedBass, Math.min(rawBass, 3.5), 0.15);
+            smoothedTreble = lerp(smoothedTreble, Math.min(rawTreble, 3.5), 0.15);
+
+            config.baseTime += 0.05 + (smoothedBass * 0.01);
+            globalTime += 0.01;
+        }
+
+        function lerp(a, b, t) { return a + (b - a) * t; }
+
+        function animate() {
+            if (!isRunning) return;
+            requestAnimationFrame(animate);
+            analyzeAudio();
+
+            // 1. Limpiar Canvas (Trail Effect)
+            if (config.bgDynamic) {
+                // Background pulsante basado en el bajo
+                let light = config.bgLight + (smoothedBass * 5);
+                ctx.fillStyle = `hsla(${config.bgHue}, 50%, ${Math.min(light, 15)}%, ${config.trail})`;
+            } else {
+                // Color sólido + trail alpha (conversión simple hex a rgba)
+                let c = hexToRgb(config.bgColor);
+                ctx.fillStyle = `rgba(${c.r}, ${c.g}, ${c.b}, ${config.trail})`;
+            }
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 2. Fondo Partículas (si aplica)
+            if (config.mode !== 'rain' && config.mode !== 'hexagrid') {
+                particles.forEach(p => p.update() || p.draw(ctx));
+            }
+
+            // 3. Dibujar Visual Principal
+            ctx.save();
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2;
+            ctx.translate(cx, cy);
+            ctx.scale(config.globalScale, config.globalScale);
+
+            // Shake Effect Global
+            if (config.animEffect === 'glitch' && smoothedBass > 1.5) {
+                ctx.translate((Math.random()-0.5)*10, (Math.random()-0.5)*10);
+            }
+
+            switch(config.mode) {
+                case 'mandala': drawMandala(); break;
+                case 'galaxy': drawGalaxy(); break;
+                case 'spectrum': drawCityscape(); break;
+                case 'hexagrid': drawHexagrid(cx, cy); break; // Necesita coordenadas absolutas offset
+                case 'rain': drawMatrixRain(cx, cy); break;
+                case 'bars_classic': drawClassicBars(); break;
+                case 'wave_classic': drawClassicWave(); break;
+                case 'tunnel': drawTunnel(); break;
+                case 'grid': drawRetroGrid(); break;
+                case 'scope': drawLissajous(); break;
+            }
+
+            // 4. Dibujar Contenido (Imagen/Texto)
+            drawCustomContent();
+
+            ctx.restore();
+        }
+
+        // --- DIBUJO DE CONTENIDO PERSONALIZADO ---
+        function drawCustomContent() {
+            if (!customContent.text && !customContent.image) return;
+
+            ctx.save();
+            
+            // Aplicar Animación
+            let s = 1.0;
+            switch(config.animEffect) {
+                case 'pulse': 
+                    s = 1.0 + (smoothedBass * 0.1); 
+                    ctx.scale(s, s);
+                    break;
+                case 'bounce':
+                    ctx.translate(0, -Math.abs(Math.sin(globalTime * 5)) * 20 * smoothedBass);
+                    break;
+                case 'spin':
+                    ctx.rotate(globalTime + (smoothedBass * 0.5));
+                    break;
+                case 'wave':
+                     let waveX = Math.sin(globalTime * 3) * 20;
+                     ctx.translate(waveX, 0);
+                     break;
+                case 'glitch':
+                    if (Math.random() > 0.9) {
+                        ctx.translate((Math.random()-0.5)*20, (Math.random()-0.5)*5);
+                    }
+                    break;
+            }
+
+            // Imagen
+            if (customContent.image) {
+                const img = customContent.image;
+                const scale = customContent.imageScale;
+                const w = img.width * scale;
+                const h = img.height * scale;
+                ctx.drawImage(img, -w/2, -h/2, w, h);
+            }
+
+            // Texto
+            if (customContent.text) {
+                // Offset si hay imagen
+                let yOffset = customContent.image ? (customContent.image.height * customContent.imageScale)/2 + 40 : 0;
+                
+                ctx.font = `bold ${customContent.fontSize}px '${customContent.font}'`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                
+                // Borde/Sombra neón
+                ctx.shadowColor = getColor(0);
+                ctx.shadowBlur = 20 * smoothedBass;
+                ctx.fillStyle = "#ffffff";
+                
+                ctx.fillText(customContent.text, 0, yOffset);
+                
+                // Reset shadow
+                ctx.shadowBlur = 0;
+            }
+
+            ctx.restore();
+        }
+
+        // --- VISUALIZADORES ---
+
+        function drawHexagrid(cx, cy) {
+            ctx.translate(-cx, -cy); // Volver a coordenadas 0,0
+            ctx.lineWidth = 2;
+            
+            hexGrid.forEach((hex, i) => {
+                // Calcular distancia al centro para efecto de onda
+                let dx = hex.x - cx;
+                let dy = hex.y - cy;
+                let dist = Math.sqrt(dx*dx + dy*dy);
+                
+                // Efecto de audio local
+                let freqIdx = Math.floor((dist / cx) * 50) % 50;
+                let val = dataArray[freqIdx] / 255;
+                
+                // Solo dibujar si tiene energía
+                if (val > 0.2) {
+                    let size = hex.size * val * config.globalScale;
+                    let color = getColor(dist * 0.5 + (smoothedBass * 20), val);
+                    
+                    ctx.strokeStyle = color;
+                    ctx.fillStyle = color.replace('0.8)', '0.1)'); // Relleno suave
+                    
+                    ctx.beginPath();
+                    for (let k = 0; k < 6; k++) {
+                        let angle = 2 * Math.PI / 6 * k;
+                        let x_i = hex.x + size * Math.cos(angle);
+                        let y_i = hex.y + size * Math.sin(angle);
+                        if (k === 0) ctx.moveTo(x_i, y_i); else ctx.lineTo(x_i, y_i);
+                    }
+                    ctx.closePath();
+                    ctx.stroke();
+                    ctx.fill();
+                }
+            });
+        }
+
+        function drawMatrixRain(cx, cy) {
+            ctx.translate(-cx, -cy);
+            matrixDrops.forEach(drop => {
+                drop.update();
+                drop.draw(ctx);
+            });
+        }
+
+        function drawMandala() {
+            ctx.globalCompositeOperation = 'lighter'; 
+            rotationAngle += 0.002 + (smoothedBass * 0.001);
+            ctx.rotate(rotationAngle);
+            const slices = 16; 
+            for (let i = 0; i < slices; i++) {
+                ctx.save();
+                ctx.rotate(i * (Math.PI * 2 / slices));
+                ctx.beginPath();
+                for(let j = 0; j < 50; j++) {
+                    let val = (dataArray[j*2] / 255) * 200 * (smoothedBass * 0.5 + 0.5);
+                    let w = Math.sin(j * 0.5 + globalTime) * val * 0.5;
+                    ctx.lineTo(j * 6, w);
+                }
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = getColor(i * 10 + (smoothedBass*20));
+                ctx.stroke();
+                ctx.restore();
+            }
+            ctx.globalCompositeOperation = 'source-over';
+        }
+
+        function drawGalaxy() {
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.rotate(-globalTime * 0.2);
+            const bars = 100;
+            const rad = 50 + smoothedBass * 20;
+            for(let i=0; i<bars; i++) {
+                ctx.save();
+                ctx.rotate(i * (Math.PI*2/bars));
+                let val = (dataArray[i*2] / 255) * 200 * config.sensitivity;
+                ctx.fillStyle = getColor(i * 5);
+                ctx.fillRect(rad + (i/2), -1, val, 3);
+                ctx.restore();
+            }
+            ctx.globalCompositeOperation = 'source-over';
+        }
+
+        function drawCityscape() {
+            ctx.translate(-canvas.width/2, -canvas.height/2);
+            const bars = 64;
+            const w = canvas.width / bars;
+            const cy = canvas.height/2;
+            for(let i=0; i<bars; i++) {
+                let h = (dataArray[i] / 255) * canvas.height * 0.5 * config.sensitivity;
+                ctx.fillStyle = getColor(i * 5);
+                ctx.fillRect(i * w, cy - h, w-1, h); // Arriba
+                ctx.fillStyle = getColor(i * 5, 0.2);
+                ctx.fillRect(i * w, cy, w-1, h * 0.5); // Reflejo
+            }
+        }
+
+        function drawClassicBars() {
+            ctx.translate(-canvas.width/2, -canvas.height/2);
+            const bars = 32;
+            const w = canvas.width / bars;
+            for(let i=0; i<bars; i++) {
+                let h = (dataArray[i*3] / 255) * canvas.height * 0.8 * config.sensitivity;
+                let segments = Math.floor(h / 15);
+                for(let j=0; j<segments; j++) {
+                    ctx.fillStyle = getColor(j*10 + i*5);
+                    ctx.fillRect(i*w + 4, canvas.height - (j*18) - 20, w-8, 12);
+                }
+            }
+        }
+
+        function drawClassicWave() {
+            ctx.translate(-canvas.width/2, 0);
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = getColor(0);
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = ctx.strokeStyle;
+            ctx.beginPath();
+            let slice = canvas.width / timeDataArray.length;
+            let x = 0;
+            for(let i=0; i<timeDataArray.length; i++) {
+                let v = timeDataArray[i] / 128.0;
+                let y = (v-1) * (canvas.height/4);
+                if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+                x += slice;
+            }
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+
+        function drawTunnel() {
+            if(smoothedBass > 1.2) tunnelRings.push({z:0, color:getColor(Math.random()*360)});
+            for(let i=tunnelRings.length-1; i>=0; i--) {
+                let r = tunnelRings[i];
+                r.z += 0.01 + smoothedBass*0.01;
+                if(r.z > 1) { tunnelRings.splice(i,1); continue; }
+                let s = r.z * Math.max(canvas.width, canvas.height);
+                ctx.strokeStyle = r.color;
+                ctx.lineWidth = r.z * 20;
+                ctx.strokeRect(-s/2, -s/2, s, s);
+            }
+        }
+
+        function drawRetroGrid() {
+            gridOffset = (gridOffset + 5 + smoothedBass*5) % 80;
+            ctx.strokeStyle = getColor(180, 0.5);
+            ctx.lineWidth = 2;
+            // Floor
+            for(let i=-20; i<=20; i++) {
+                ctx.beginPath(); ctx.moveTo(i*100, 0); ctx.lineTo(i*300, canvas.height); ctx.stroke();
+            }
+            for(let i=0; i<20; i++) {
+                let y = Math.pow(i, 2.2) * 2 + gridOffset;
+                if(y>canvas.height) continue;
+                ctx.beginPath(); ctx.moveTo(-canvas.width, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+            }
+            // Sun
+            ctx.fillStyle = getColor(0);
+            ctx.beginPath(); ctx.arc(0, -100, 150+smoothedBass*20, 0, Math.PI*2); ctx.fill();
+        }
+
+        function drawLissajous() {
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = getColor(globalTime*50);
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = ctx.strokeStyle;
+            ctx.beginPath();
+            let scale = 300 * config.sensitivity;
+            for(let i=0; i<timeDataArray.length-100; i+=5) {
+                let x = (timeDataArray[i]/128.0 - 1) * scale;
+                let y = (timeDataArray[i+50]/128.0 - 1) * scale;
+                if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+            }
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+
+        // --- UTILIDADES ---
+        function hexToRgb(hex) {
+            let result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+            return result ? { r: parseInt(result[1], 16), g: parseInt(result[2], 16), b: parseInt(result[3], 16) } : {r:0,g:0,b:0};
+        }
+
+        // --- EVENTOS ---
+        
+        // Toggle Panel
+        toggleControlsBtn.addEventListener('click', () => {
+            controlsPanel.classList.toggle('collapsed');
+        });
+
+        // Acordeones
+        document.querySelectorAll('.accordion-toggle').forEach(btn => {
+            btn.addEventListener('click', function() {
+                let content = this.nextElementSibling;
+                let icon = this.querySelector('.fa-chevron-down');
+                
+                // Toggle open class
+                if (content.classList.contains('open')) {
+                    content.classList.remove('open');
+                    icon.style.transform = 'rotate(0deg)';
+                } else {
+                    // Close others? Optional.
+                    content.classList.add('open');
+                    icon.style.transform = 'rotate(180deg)';
+                }
+            });
+        });
+
+        // Eventos Generales
+        window.addEventListener('resize', () => { 
+            canvas.width = window.innerWidth; 
+            canvas.height = window.innerHeight; 
+            initHexGrid();
+        });
+        
+        startBtn.addEventListener('click', initAudio);
+        
+        sensitivityInput.addEventListener('input', (e) => { 
+            config.sensitivity = parseFloat(e.target.value); 
+            document.getElementById('sens-val').innerText = config.sensitivity;
+        });
+
+        smoothingInput.addEventListener('input', (e) => {
+            config.smoothing = parseFloat(e.target.value);
+            document.getElementById('smooth-val').innerText = config.smoothing;
+            if(analyser) analyser.smoothingTimeConstant = config.smoothing;
+        });
+
+        trailInput.addEventListener('input', (e) => config.trail = parseFloat(e.target.value));
+        globalScaleInput.addEventListener('input', (e) => {
+            config.globalScale = parseFloat(e.target.value);
+            document.getElementById('scale-val').innerText = config.globalScale;
+        });
+
+        bgDynamicCheckbox.addEventListener('change', (e) => config.bgDynamic = e.target.checked);
+        bgColorPicker.addEventListener('input', (e) => {
+            config.bgColor = e.target.value;
+            config.bgDynamic = false; // Desactivar dinámico si tocan el color
+            bgDynamicCheckbox.checked = false;
+        });
+
+        // Botones de Modo/Vibe/Paleta
+        const setupBtnGroup = (selector, key) => {
+            document.querySelectorAll(selector).forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll(selector).forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    config[key] = btn.dataset[key];
+                    if(key==='mode' && config.mode==='tunnel') tunnelRings=[];
+                });
+            });
+        };
+        setupBtnGroup('.mode-btn', 'mode');
+        setupBtnGroup('.palette-btn', 'palette');
+        setupBtnGroup('.vibe-btn', 'vibe');
+
+        // Custom Content
+        customTextInput.addEventListener('input', (e) => customContent.text = e.target.value);
+        fontSelect.addEventListener('change', (e) => customContent.font = e.target.value);
+        fontSizeInput.addEventListener('input', (e) => customContent.fontSize = parseInt(e.target.value));
+        animEffectSelect.addEventListener('change', (e) => config.animEffect = e.target.value);
+        
+        imageScaleInput.addEventListener('input', (e) => customContent.imageScale = parseFloat(e.target.value));
+        imageUpload.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (evt) => {
+                    const img = new Image();
+                    img.onload = () => { customContent.image = img; };
+                    img.src = evt.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Inicializar HexGrid al cargar
+        initHexGrid();
+
+    </script>
+</body>
+</html>
